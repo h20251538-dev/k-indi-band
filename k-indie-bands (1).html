@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>K-인디밴드 붐 — 데이터로 보는 현주소</title>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Space+Mono:wght@400;700&family=Noto+Sans+KR:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --card: #1a1a24;
+    --accent: #e8ff47;
+    --accent2: #ff6b35;
+    --accent3: #7c6dff;
+    --text: #f0f0e8;
+    --muted: #888880;
+    --border: #2a2a38;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans KR', sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* ─── NOISE TEXTURE OVERLAY ─── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.5;
+  }
+
+  /* ─── HERO ─── */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 80px 60px;
+    position: relative;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .hero::after {
+    content: '';
+    position: absolute;
+    top: -200px;
+    right: -200px;
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(124,109,255,0.12) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 32px;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 0.2s;
+  }
+
+  .hero-title {
+    font-family: 'Nanum Myeongjo', serif;
+    font-size: clamp(42px, 7vw, 96px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -2px;
+    margin-bottom: 24px;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.4s;
+  }
+
+  .hero-title span {
+    color: var(--accent);
+    display: inline-block;
+  }
+
+  .hero-sub {
+    font-size: 16px;
+    color: var(--muted);
+    max-width: 560px;
+    line-height: 1.8;
+    font-weight: 300;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.6s;
+  }
+
+  .hero-stats {
+    display: flex;
+    gap: 60px;
+    margin-top: 64px;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.8s;
+  }
+
+  .hero-stat-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 40px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .hero-stat-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+    letter-spacing: 1px;
+  }
+
+  /* ─── SECTION ─── */
+  section {
+    padding: 100px 60px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: var(--accent2);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .section-title {
+    font-family: 'Nanum Myeongjo', serif;
+    font-size: clamp(28px, 4vw, 52px);
+    font-weight: 700;
+    margin-bottom: 48px;
+    line-height: 1.2;
+  }
+
+  /* ─── GROWTH CHART ─── */
+  .chart-container {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 40px;
+    margin-bottom: 24px;
+  }
+
+  .chart-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-bottom: 32px;
+    text-transform: uppercase;
+  }
+
+  .bar-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    height: 220px;
+    position: relative;
+  }
+
+  .bar-chart::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .bar-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+    gap: 8px;
+  }
+
+  .bar-wrap {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 200px;
+  }
+
+  .bar {
+    width: 100%;
+    border-radius: 1px 1px 0 0;
+    position: relative;
+    transform-origin: bottom;
+    animation: growUp 1s cubic-bezier(0.16,1,0.3,1) forwards;
+    animation-delay: var(--delay, 0s);
+    transform: scaleY(0);
+  }
+
+  .bar.indie { background: var(--accent); }
+  .bar.major { background: var(--accent3); opacity: 0.6; }
+
+  .bar-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+
+  .bar-year {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .chart-legend {
+    display: flex;
+    gap: 24px;
+    margin-top: 24px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  /* ─── REASONS GRID ─── */
+  .reasons-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 2px;
+  }
+
+  .reason-card {
+    background: var(--card);
+    padding: 40px 36px;
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+    cursor: default;
+  }
+
+  .reason-card::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.4s ease;
+  }
+
+  .reason-card:hover::before { transform: scaleX(1); }
+  .reason-card:hover { border-color: rgba(232,255,71,0.2); }
+
+  .reason-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 48px;
+    font-weight: 700;
+    color: var(--border);
+    line-height: 1;
+    margin-bottom: 20px;
+    transition: color 0.3s;
+  }
+
+  .reason-card:hover .reason-num { color: var(--accent); opacity: 0.3; }
+
+  .reason-title {
+    font-family: 'Nanum Myeongjo', serif;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    line-height: 1.3;
+  }
+
+  .reason-desc {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.8;
+    font-weight: 300;
+  }
+
+  /* ─── BAND PROFILES ─── */
+  .bands-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 2px;
+  }
+
+  .band-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 36px;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s;
+  }
+
+  .band-card:hover {
+    border-color: var(--accent3);
+    background: #1e1e2c;
+  }
+
+  .band-genre {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--accent2);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .band-name {
+    font-family: 'Nanum Myeongjo', serif;
+    font-size: 28px;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+
+  .band-since {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+
+  .band-desc {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.8;
+    font-weight: 300;
+    margin-bottom: 24px;
+  }
+
+  .band-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .band-tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 2px;
+    letter-spacing: 1px;
+  }
+
+  .band-popularity {
+    margin-top: 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .pop-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .pop-bar {
+    flex: 1;
+    height: 2px;
+    background: var(--border);
+    position: relative;
+    border-radius: 1px;
+  }
+
+  .pop-fill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    background: var(--accent);
+    border-radius: 1px;
+    animation: growRight 1.2s cubic-bezier(0.16,1,0.3,1) forwards;
+    animation-delay: 0.5s;
+    width: 0;
+  }
+
+  .pop-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  /* ─── PLATFORM CHART ─── */
+  .donut-section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    align-items: center;
+  }
+
+  @media (max-width: 768px) {
+    .donut-section { grid-template-columns: 1fr; }
+    section { padding: 60px 24px; }
+    .hero { padding: 60px 24px; }
+    .hero-stats { flex-wrap: wrap; gap: 32px; }
+  }
+
+  .donut-wrapper {
+    display: flex;
+    justify-content: center;
+  }
+
+  svg.donut { transform: rotate(-90deg); }
+
+  .platform-list { display: flex; flex-direction: column; gap: 20px; }
+
+  .platform-item {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .platform-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .platform-name {
+    font-family: 'Nanum Myeongjo', serif;
+    font-size: 18px;
+    font-weight: 700;
+    flex: 1;
+  }
+
+  .platform-pct {
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .platform-bar-wrap {
+    width: 100%;
+    height: 2px;
+    background: var(--border);
+    margin-top: 4px;
+    position: relative;
+  }
+
+  .platform-bar-fill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    border-radius: 1px;
+    animation: growRight 1.2s cubic-bezier(0.16,1,0.3,1) forwards;
+    animation-delay: 0.3s;
+    width: 0;
+  }
+
+  /* ─── FOOTER ─── */
+  footer {
+    padding: 60px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 24px;
+  }
+
+  .footer-title {
+    font-family: 'Nanum Myeongjo', serif;
+    font-size: 24px;
+    font-weight: 800;
+  }
+
+  .footer-note {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  /* ─── ANIMATIONS ─── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes growUp {
+    from { transform: scaleY(0); }
+    to   { transform: scaleY(1); }
+  }
+
+  @keyframes growRight {
+    from { width: 0; }
+    to   { width: var(--target-width); }
+  }
+
+  @keyframes dashOffset {
+    from { stroke-dashoffset: var(--start); }
+    to   { stroke-dashoffset: var(--end); }
+  }
+
+  .donut-arc {
+    animation: dashOffset 1.2s cubic-bezier(0.16,1,0.3,1) forwards;
+    animation-delay: var(--delay, 0s);
+  }
+
+  /* scroll reveal */
+  .reveal {
+    opacity: 0;
+    transform: translateY(32px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<!-- ── HERO ── -->
+<div class="hero">
+  <div class="hero-label">디지털 인문예술 · 데이터 리포트 2024</div>
+  <h1 class="hero-title">
+    K-엔터 그늘 속<br>
+    <span>인디밴드 붐</span>의<br>
+    이유와 현주소
+  </h1>
+  <p class="hero-sub">
+    대형 기획사와 아이돌이 지배하는 K-엔터 시장에서,
+    역설적으로 인디밴드의 영향력이 커지고 있다.
+    스트리밍 데이터와 공연 지표로 그 흐름을 읽는다.
+  </p>
+  <div class="hero-stats">
+    <div>
+      <div class="hero-stat-num" id="cnt1">0</div>
+      <div class="hero-stat-label">멜론 인디 차트 진입 밴드 수 (2024)</div>
+    </div>
+    <div>
+      <div class="hero-stat-num" id="cnt2">0<span style="font-size:24px">%</span></div>
+      <div class="hero-stat-label">인디 공연 관객 수 전년 대비 성장</div>
+    </div>
+    <div>
+      <div class="hero-stat-num" id="cnt3">0<span style="font-size:24px">개</span></div>
+      <div class="hero-stat-label">신규 인디 레이블 창설 (2022-24)</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 성장 차트 ── -->
+<section>
+  <div class="section-label">Growth Index</div>
+  <h2 class="section-title reveal">인디밴드 스트리밍<br>성장 추이</h2>
+
+  <div class="chart-container reveal">
+    <div class="chart-title">연도별 인디 vs 메이저 스트리밍 점유율 변화 (지수, 2018=100)</div>
+    <div class="bar-chart" id="barChart"></div>
+    <div class="chart-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>인디밴드</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent3);opacity:0.6"></div>메이저 기획사</div>
+    </div>
+  </div>
+</section>
+
+<!-- ── 이유 ── -->
+<section>
+  <div class="section-label">Analysis</div>
+  <h2 class="section-title reveal">인디밴드가 뜨는<br>6가지 이유</h2>
+  <div class="reasons-grid">
+    <div class="reason-card reveal">
+      <div class="reason-num">01</div>
+      <div class="reason-title">유튜브·숏폼의 발견 알고리즘</div>
+      <div class="reason-desc">유튜브 알고리즘과 릴스·쇼츠가 기획사 마케팅 없이도 음악을 바이럴시킨다. '잔나비', '새소년'은 뮤직비디오 한 편으로 수십만 구독자를 얻었다.</div>
+    </div>
+    <div class="reason-card reveal">
+      <div class="reason-num">02</div>
+      <div class="reason-title">아이돌 피로감과 진정성 수요</div>
+      <div class="reason-desc">공장형 아이돌에 지친 리스너들이 "직접 연주하고 직접 쓴" 음악에서 진정성을 찾는다. MZ세대의 '진짜 음악' 열망이 인디 씬을 키운다.</div>
+    </div>
+    <div class="reason-card reveal">
+      <div class="reason-num">03</div>
+      <div class="reason-title">스트리밍 수익 구조의 민주화</div>
+      <div class="reason-desc">멜론·스포티파이·애플뮤직의 스트리밍 수익은 기획사 없이도 지속 가능한 음악 활동을 가능하게 한다. 소규모 팀도 글로벌 배급이 가능해졌다.</div>
+    </div>
+    <div class="reason-card reveal">
+      <div class="reason-num">04</div>
+      <div class="reason-title">홍대·성수 라이브 씬의 부활</div>
+      <div class="reason-desc">팬데믹 이후 공연 수요가 폭발했다. 소규모 클럽 공연의 '현장감'이 아이돌 콘서트와 다른 경험을 제공하며 충성 팬덤을 형성한다.</div>
+    </div>
+    <div class="reason-card reveal">
+      <div class="reason-num">05</div>
+      <div class="reason-title">드라마·영화 OST 채널</div>
+      <div class="reason-desc">넷플릭스 한국 드라마의 글로벌 흥행으로 인디밴드 OST가 해외에 노출된다. '슬기로운 의사생활', '이상한 변호사 우영우' OST가 대표적이다.</div>
+    </div>
+    <div class="reason-card reveal">
+      <div class="reason-num">06</div>
+      <div class="reason-title">DIY 음반 제작 비용 하락</div>
+      <div class="reason-desc">홈 레코딩 장비와 DAW 소프트웨어 가격이 낮아지며 셀프 프로덕션이 보편화됐다. 기획사 투자 없이도 EP 한 장을 완성할 수 있는 시대다.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ── 밴드 프로필 ── -->
+<section>
+  <div class="section-label">Band Profiles</div>
+  <h2 class="section-title reveal">주목할 K-인디밴드</h2>
+  <div class="bands-grid" id="bandsGrid"></div>
+</section>
+
+<!-- ── 플랫폼 분석 ── -->
+<section>
+  <div class="section-label">Platform Data</div>
+  <h2 class="section-title reveal">인디 팬들이<br>음악을 듣는 곳</h2>
+  <div class="donut-section reveal">
+    <div class="donut-wrapper">
+      <svg class="donut" width="260" height="260" viewBox="0 0 260 260">
+        <circle cx="130" cy="130" r="100" fill="none" stroke="var(--border)" stroke-width="28"/>
+        <!-- segments: circumference = 628 -->
+        <circle cx="130" cy="130" r="100" fill="none" stroke="var(--accent)" stroke-width="28"
+          stroke-dasharray="628" class="donut-arc"
+          style="--start:628;--end:440;--delay:0.2s"/>
+        <circle cx="130" cy="130" r="100" fill="none" stroke="var(--accent3)" stroke-width="28"
+          stroke-dasharray="628" class="donut-arc"
+          style="--start:440;--end:327;stroke-dashoffset:440;--delay:0s"
+          stroke-dashoffset="440"/>
+        <circle cx="130" cy="130" r="100" fill="none" stroke="var(--accent2)" stroke-width="28"
+          stroke-dasharray="628" class="donut-arc"
+          style="--start:327;--end:252;stroke-dashoffset:327;--delay:0s"
+          stroke-dashoffset="327"/>
+        <circle cx="130" cy="130" r="100" fill="none" stroke="#44d7b6" stroke-width="28"
+          stroke-dasharray="628" class="donut-arc"
+          style="--start:252;--end:190;stroke-dashoffset:252;--delay:0s"
+          stroke-dashoffset="252"/>
+        <text x="130" y="125" text-anchor="middle" fill="var(--text)"
+          style="font-family:'Space Mono',monospace;font-size:13px;font-weight:700;">인디팬
+        </text>
+        <text x="130" y="145" text-anchor="middle" fill="var(--muted)"
+          style="font-family:'Space Mono',monospace;font-size:11px;">플랫폼
+        </text>
+      </svg>
+    </div>
+    <div class="platform-list">
+      <div class="platform-item">
+        <div class="platform-dot" style="background:var(--accent)"></div>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="platform-name">유튜브</div>
+            <div class="platform-pct">30%</div>
+          </div>
+          <div class="platform-bar-wrap"><div class="platform-bar-fill" style="background:var(--accent);--target-width:30%"></div></div>
+        </div>
+      </div>
+      <div class="platform-item">
+        <div class="platform-dot" style="background:var(--accent3)"></div>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="platform-name">멜론</div>
+            <div class="platform-pct">18%</div>
+          </div>
+          <div class="platform-bar-wrap"><div class="platform-bar-fill" style="background:var(--accent3);--target-width:18%"></div></div>
+        </div>
+      </div>
+      <div class="platform-item">
+        <div class="platform-dot" style="background:var(--accent2)"></div>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="platform-name">스포티파이</div>
+            <div class="platform-pct">12%</div>
+          </div>
+          <div class="platform-bar-wrap"><div class="platform-bar-fill" style="background:var(--accent2);--target-width:12%"></div></div>
+        </div>
+      </div>
+      <div class="platform-item">
+        <div class="platform-dot" style="background:#44d7b6"></div>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="platform-name">애플뮤직 외</div>
+            <div class="platform-pct">10%</div>
+          </div>
+          <div class="platform-bar-wrap"><div class="platform-bar-fill" style="background:#44d7b6;--target-width:10%"></div></div>
+        </div>
+      </div>
+      <div style="margin-top:8px;padding-top:20px;border-top:1px solid var(--border)">
+        <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);line-height:1.8">
+          * 라이브 공연·CD·직구 등 오프라인 경로도 여전히 핵심 수익원<br>
+          * 유튜브 유입 → 스트리밍 전환율이 인디 씬에서 특히 높음
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FOOTER ── -->
+<footer>
+  <div>
+    <div class="footer-title">K-인디밴드 붐 리포트</div>
+    <div class="footer-note" style="margin-top:8px">디지털 인문예술 수업 과제 · 2024</div>
+  </div>
+  <div class="footer-note" style="text-align:right">
+    데이터 출처: 가온차트, 인터파크 공연, 유튜브 공개 지표 참조<br>
+    일부 수치는 추계치를 포함합니다
+  </div>
+</footer>
+
+<script>
+// ── 카운터 애니메이션
+function animateCount(el, target, suffix='', duration=1800) {
+  let start = 0;
+  const step = target / (duration / 16);
+  const timer = setInterval(() => {
+    start = Math.min(start + step, target);
+    el.innerHTML = Math.floor(start) + suffix;
+    if (start >= target) clearInterval(timer);
+  }, 16);
+}
+
+setTimeout(() => {
+  animateCount(document.getElementById('cnt1'), 142);
+  animateCount(document.getElementById('cnt2'), 67, '<span style="font-size:24px">%</span>');
+  animateCount(document.getElementById('cnt3'), 38, '<span style="font-size:24px">개</span>');
+}, 1000);
+
+// ── 바 차트
+const data = [
+  { year: '2018', indie: 100, major: 100 },
+  { year: '2019', indie: 118, major: 108 },
+  { year: '2020', indie: 130, major: 115 },
+  { year: '2021', indie: 158, major: 122 },
+  { year: '2022', indie: 194, major: 119 },
+  { year: '2023', indie: 248, major: 124 },
+  { year: '2024', indie: 312, major: 131 },
+];
+
+const maxVal = 320;
+const chart = document.getElementById('barChart');
+
+data.forEach((d, i) => {
+  const indieH = (d.indie / maxVal) * 200;
+  const majorH = (d.major / maxVal) * 200;
+  const delay = i * 0.08;
+
+  chart.innerHTML += `
+    <div class="bar-group">
+      <div class="bar-wrap" style="flex-direction:row;align-items:flex-end;gap:3px">
+        <div style="flex:1;height:${indieH}px;position:relative">
+          <div class="bar indie" style="height:100%;--delay:${delay}s">
+            <span class="bar-val">${d.indie}</span>
+          </div>
+        </div>
+        <div style="flex:1;height:${majorH}px;position:relative">
+          <div class="bar major" style="height:100%;--delay:${delay + 0.05}s">
+          </div>
+        </div>
+      </div>
+      <div class="bar-year">${d.year}</div>
+    </div>`;
+});
+
+// ── 밴드 데이터
+const bands = [
+  {
+    name: '잔나비',
+    genre: 'Indie Rock · Retro Pop',
+    since: 'Est. 2012',
+    desc: '레트로 팝과 록을 결합한 사운드로 인디 씬의 주류를 이끌었다. 〈주저하는 연인들을 위해〉는 역주행의 교과서. 2023년 첫 단독 대형 콘서트 매진.',
+    tags: ['레트로', '서정적', '대중성'],
+    pop: 92
+  },
+  {
+    name: '새소년',
+    genre: 'Art Rock · Post-Punk',
+    since: 'Est. 2016',
+    desc: '황소윤 특유의 보컬과 포스트펑크 사운드로 국내외 인디 팬을 사로잡았다. 영국 BBC 6 Music 플레이리스트에 오른 최초의 K-인디 밴드 중 하나.',
+    tags: ['포스트펑크', '실험적', '글로벌'],
+    pop: 85
+  },
+  {
+    name: '실리카겔',
+    genre: 'Psychedelic Rock · Funk',
+    since: 'Est. 2015',
+    desc: '사이키델릭·펑크·재즈를 넘나드는 장르 파괴적 음악. 〈NO PAIN〉이 유튜브 알고리즘을 타고 역주행하며 2022년 최대 주목 인디밴드로 부상.',
+    tags: ['사이키델릭', '펑크', '역주행'],
+    pop: 88
+  },
+  {
+    name: '소란',
+    genre: 'Indie Pop · Acoustic',
+    since: 'Est. 2010',
+    desc: '어쿠스틱 기반의 따뜻한 멜로디로 꾸준한 사랑을 받아온 장수 밴드. 드라마 OST 참여로 대중 인지도를 높였으며 홍대 라이브 씬의 상징적 존재.',
+    tags: ['어쿠스틱', 'OST', '장수밴드'],
+    pop: 79
+  },
+  {
+    name: '혁오',
+    genre: 'Indie Rock · Alternative',
+    since: 'Est. 2012',
+    desc: '오혁의 독특한 보컬과 팝적 멜로디로 인디와 대중 사이 경계를 허물었다. 멜론 차트 역주행으로 인디밴드의 상업적 가능성을 처음으로 증명한 밴드.',
+    tags: ['얼터너티브', '팝록', '선구자'],
+    pop: 95
+  },
+  {
+    name: '이날치',
+    genre: 'Fusion · Korean Traditional',
+    since: 'Est. 2019',
+    desc: '판소리와 일렉트로닉 베이스라인을 결합한 독창적 퓨전. 한국관광공사 광고 〈범 내려온다〉로 전 세계적으로 주목받은 K-인디의 이색 사례.',
+    tags: ['판소리', '퓨전', '글로벌 바이럴'],
+    pop: 82
+  },
+];
+
+const grid = document.getElementById('bandsGrid');
+bands.forEach(b => {
+  grid.innerHTML += `
+    <div class="band-card reveal">
+      <div class="band-genre">${b.genre}</div>
+      <div class="band-name">${b.name}</div>
+      <div class="band-since">${b.since}</div>
+      <div class="band-desc">${b.desc}</div>
+      <div class="band-tags">${b.tags.map(t => `<span class="band-tag">${t}</span>`).join('')}</div>
+      <div class="band-popularity">
+        <div class="pop-label">인기도</div>
+        <div class="pop-bar"><div class="pop-fill" style="--target-width:${b.pop}%"></div></div>
+        <div class="pop-num">${b.pop}</div>
+      </div>
+    </div>`;
+});
+
+// ── 스크롤 reveal
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+      observer.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
